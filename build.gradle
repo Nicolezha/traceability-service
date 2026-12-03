@@ -27,19 +27,20 @@ ext {
 	mapstructVersion = "1.6.3"
 	lombokVersion = "1.18.38"
 	lombokMapstructBindingVersion = "0.2.0"
-	mySqlConnectorVersion = "9.2.0"
 	openApiVersion = "2.10.0"
+	jjwtVersion = "0.12.6"
 }
 
 dependencies {
-	implementation "org.springframework.boot:spring-boot-starter-data-jpa:${springBootVersion}"
 	implementation "org.springframework.boot:spring-boot-starter-validation:${springBootVersion}"
 	implementation "org.springframework.boot:spring-boot-starter-web:${springBootVersion}"
-	developmentOnly "org.springframework.boot:spring-boot-devtools:${springBootVersion}"
-	testImplementation "org.springframework.boot:spring-boot-starter-test:${springBootVersion}"
-	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	implementation "org.springframework.boot:spring-boot-starter-security:${springBootVersion}"
+	implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
-	runtimeOnly "com.mysql:mysql-connector-j:${mySqlConnectorVersion}"
+	implementation platform('software.amazon.awssdk:bom:2.29.0')
+	implementation 'software.amazon.awssdk:dynamodb-enhanced'
 
 	implementation "org.mapstruct:mapstruct:${mapstructVersion}"
 	compileOnly "org.projectlombok:lombok:${lombokVersion}"
@@ -48,7 +49,21 @@ dependencies {
 	annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
 	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${openApiVersion}"
+
+	testImplementation "org.springframework.boot:spring-boot-starter-test:${springBootVersion}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
+
+
+def jacocoExcludes = [
+		'**/PowerUpApplication*',
+		'**/application/dto/**',
+		'**/application/mapper/**',
+		'**/infrastructure/configuration/**',
+		'**/infrastructure/documentation/**',
+		'**/infrastructure/out/dynamodb/entity/**',
+		'**/infrastructure/out/dynamodb/mapper/**'
+]
 
 tasks.named('test') {
 	useJUnitPlatform()
@@ -57,3 +72,25 @@ tasks.named('test') {
 test {
 	finalizedBy jacocoTestReport
 }
+
+jacocoTestReport {
+	dependsOn test
+	classDirectories.setFrom(files(classDirectories.files.collect {
+		fileTree(dir: it, excludes: jacocoExcludes)
+	}))
+}
+
+jacocoTestCoverageVerification {
+	classDirectories.setFrom(jacocoTestReport.classDirectories)
+	violationRules {
+		rule {
+			limit {
+				counter = 'LINE'
+				value = 'COVEREDRATIO'
+				minimum = 0.80
+			}
+		}
+	}
+}
+
+check.dependsOn jacocoTestCoverageVerification

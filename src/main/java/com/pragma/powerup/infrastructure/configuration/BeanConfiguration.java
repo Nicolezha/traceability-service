@@ -1,28 +1,75 @@
 package com.pragma.powerup.infrastructure.configuration;
 
-import com.pragma.powerup.domain.api.IObjectServicePort;
-import com.pragma.powerup.domain.spi.IObjectPersistencePort;
-import com.pragma.powerup.domain.usecase.ObjectUseCase;
-import com.pragma.powerup.infrastructure.out.jpa.adapter.ObjectJpaAdapter;
-import com.pragma.powerup.infrastructure.out.jpa.mapper.IObjectEntityMapper;
-import com.pragma.powerup.infrastructure.out.jpa.repository.IObjectRepository;
+import com.pragma.powerup.domain.api.ITraceabilityServicePort;
+import com.pragma.powerup.domain.spi.ITraceabilityPersistencePort;
+import com.pragma.powerup.domain.usecase.TraceabilityUseCase;
+import com.pragma.powerup.domain.validation.TraceabilityValidator;
+import com.pragma.powerup.infrastructure.out.dynamodb.adapter.TraceabilityDynamoDbAdapter;
+import com.pragma.powerup.infrastructure.out.dynamodb.entity.TraceabilityEntity;
+import com.pragma.powerup.infrastructure.out.dynamodb.mapper.ITraceabilityEntityMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+
+import java.time.Clock;
 
 @Configuration
 @RequiredArgsConstructor
 public class BeanConfiguration {
-    private final IObjectRepository objectRepository;
-    private final IObjectEntityMapper objectEntityMapper;
+
+    private final ITraceabilityEntityMapper traceabilityEntityMapper;
 
     @Bean
-    public IObjectPersistencePort objectPersistencePort() {
-        return new ObjectJpaAdapter(objectRepository, objectEntityMapper);
+    public DynamoDbClient
+    dynamoDbClient(@Value("${aws.region}") String region) {
+        return DynamoDbClient.builder()
+                .region(Region.of(region))
+                .credentialsProvider(EnvironmentVariableCredentialsProvider.create())
+                .build();
     }
 
     @Bean
-    public IObjectServicePort objectServicePort() {
-        return new ObjectUseCase(objectPersistencePort());
+    public DynamoDbEnhancedClient
+    dynamoDbEnhancedClient(DynamoDbClient dynamoDbClient) {
+        return DynamoDbEnhancedClient.builder()
+                .dynamoDbClient(dynamoDbClient)
+                .build();
+    }
+
+    @Bean
+    public DynamoDbTable<TraceabilityEntity> traceabilityTable(DynamoDbEnhancedClient enhancedClient,
+                                                               @Value("${aws.dynamodb.table-name}") String tableName){
+
+        return enhancedClient.table(tableName, TableSchema.fromBean(TraceabilityEntity.class));
+    }
+
+    @Bean
+    public ITraceabilityPersistencePort traceabilityPersistencePort(DynamoDbTable<TraceabilityEntity> traceabilityTable) {
+
+        return new TraceabilityDynamoDbAdapter(traceabilityTable, traceabilityEntityMapper);
+    }
+
+    @Bean
+    public TraceabilityValidator traceabilityValidator() {
+        return new TraceabilityValidator();
+    }
+
+    @Bean
+    public ITraceabilityServicePort traceabilityServicePort(
+            ITraceabilityPersistencePort traceabilityPersistencePort,
+            TraceabilityValidator traceabilityValidator) {
+        return new TraceabilityUseCase(traceabilityPersistencePort, traceabilityValidator, clock());
+    }
+
+    @Bean
+    public Clock clock(){
+        return Clock.systemDefaultZone();
     }
 }
