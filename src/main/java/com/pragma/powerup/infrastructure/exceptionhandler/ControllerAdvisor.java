@@ -1,7 +1,10 @@
 package com.pragma.powerup.infrastructure.exceptionhandler;
 
 import com.pragma.powerup.domain.exception.InvalidTraceabilityDataException;
+import com.pragma.powerup.domain.exception.NotRestaurantOwnerException;
 import com.pragma.powerup.domain.exception.OrderNotFromClientException;
+import com.pragma.powerup.domain.exception.PlazaServiceUnavailableException;
+import com.pragma.powerup.domain.exception.RestaurantNotFoundException;
 import com.pragma.powerup.domain.exception.TraceabilityNotFoundException;
 import com.pragma.powerup.domain.exception.TraceabilityPersistenceException;
 import org.springframework.http.HttpStatus;
@@ -42,6 +45,27 @@ public class ControllerAdvisor {
     @ExceptionHandler(TraceabilityPersistenceException.class)
     public ResponseEntity<Map<String, String>> handleTraceabilityPersistence(
             TraceabilityPersistenceException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(RestaurantNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleRestaurantNotFound(
+            RestaurantNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(NotRestaurantOwnerException.class)
+    public ResponseEntity<Map<String, String>> handleNotRestaurantOwner(
+            NotRestaurantOwnerException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(PlazaServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handlePlazaServiceUnavailable(
+            PlazaServiceUnavailableException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Collections.singletonMap(MESSAGE, ex.getMessage()));
     }

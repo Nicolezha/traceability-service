@@ -11,7 +11,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.pagination.sync.SdkIterable;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbIndex;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
+import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.PageIterable;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.services.dynamodb.model.DynamoDbException;
@@ -41,6 +43,9 @@ class TraceabilityDynamoDbAdapterTest {
 
     @Mock
     private PageIterable<TraceabilityEntity> pageIterable;
+
+    @Mock
+    private DynamoDbIndex<TraceabilityEntity> restaurantIndex;
 
     @InjectMocks
     private TraceabilityDynamoDbAdapter traceabilityDynamoDbAdapter;
@@ -122,6 +127,53 @@ class TraceabilityDynamoDbAdapterTest {
 
         TraceabilityPersistenceException ex = assertThrows(TraceabilityPersistenceException.class,
                 () -> traceabilityDynamoDbAdapter.findByOrderId(ORDER_ID));
+
+        assertEquals(TRACEABILITY_PERSISTENCE_ERROR_MESSAGE, ex.getMessage());
+    }
+
+    @Test
+    void findByRestaurantIdShouldQueryTheRestaurantIndexAndMapAllThePages() {
+        TraceabilityEntity firstEntity = new TraceabilityEntity();
+        TraceabilityEntity secondEntity = new TraceabilityEntity();
+        TraceabilityEntity thirdEntity = new TraceabilityEntity();
+        TraceabilityModel firstModel = new TraceabilityModel();
+        TraceabilityModel secondModel = new TraceabilityModel();
+        TraceabilityModel thirdModel = new TraceabilityModel();
+        List<Page<TraceabilityEntity>> pages = List.of(
+                Page.create(List.of(firstEntity, secondEntity)),
+                Page.create(List.of(thirdEntity)));
+        SdkIterable<Page<TraceabilityEntity>> result = pages::iterator;
+        when(traceabilityTable.index("restaurantId-index")).thenReturn(restaurantIndex);
+        when(restaurantIndex.query(any(QueryConditional.class))).thenReturn(result);
+        when(traceabilityEntityMapper.toModel(firstEntity)).thenReturn(firstModel);
+        when(traceabilityEntityMapper.toModel(secondEntity)).thenReturn(secondModel);
+        when(traceabilityEntityMapper.toModel(thirdEntity)).thenReturn(thirdModel);
+
+        List<TraceabilityModel> models = traceabilityDynamoDbAdapter.findByRestaurantId(10L);
+
+        assertEquals(3, models.size());
+        assertSame(firstModel, models.get(0));
+        assertSame(secondModel, models.get(1));
+        assertSame(thirdModel, models.get(2));
+    }
+
+    @Test
+    void findByRestaurantIdShouldReturnAnEmptyListWhenThereAreNoItems() {
+        SdkIterable<Page<TraceabilityEntity>> result = List.<Page<TraceabilityEntity>>of()::iterator;
+        when(traceabilityTable.index("restaurantId-index")).thenReturn(restaurantIndex);
+        when(restaurantIndex.query(any(QueryConditional.class))).thenReturn(result);
+
+        assertTrue(traceabilityDynamoDbAdapter.findByRestaurantId(10L).isEmpty());
+    }
+
+    @Test
+    void findByRestaurantIdShouldThrowPersistenceExceptionWhenDynamoDbFails() {
+        when(traceabilityTable.index("restaurantId-index")).thenReturn(restaurantIndex);
+        when(restaurantIndex.query(any(QueryConditional.class)))
+                .thenThrow(DynamoDbException.builder().message("boom").build());
+
+        TraceabilityPersistenceException ex = assertThrows(TraceabilityPersistenceException.class,
+                () -> traceabilityDynamoDbAdapter.findByRestaurantId(10L));
 
         assertEquals(TRACEABILITY_PERSISTENCE_ERROR_MESSAGE, ex.getMessage());
     }

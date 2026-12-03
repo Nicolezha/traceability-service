@@ -29,6 +29,7 @@ ext {
 	lombokMapstructBindingVersion = "0.2.0"
 	openApiVersion = "2.10.0"
 	jjwtVersion = "0.12.6"
+	springCloudVersion = "2025.0.0"
 }
 
 dependencies {
@@ -49,11 +50,18 @@ dependencies {
 	annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
 	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${openApiVersion}"
+	implementation "org.springframework.cloud:spring-cloud-starter-openfeign"
 
 	testImplementation "org.springframework.boot:spring-boot-starter-test:${springBootVersion}"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+	}
+}
 
 def jacocoExcludes = [
 		'**/PowerUpApplication*',
