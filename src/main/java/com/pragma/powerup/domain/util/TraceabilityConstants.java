@@ -29,4 +29,17 @@ public class TraceabilityConstants {
 
     public static final String TRACEABILITY_PERSISTENCE_ERROR_MESSAGE =
             "Traceability could not be processed, please try again later";
+
+    public static final String RESTAURANT_NOT_FOUND_MESSAGE =
+            "Restaurant not found";
+
+    public static final String NOT_RESTAURANT_OWNER_MESSAGE =
+            "Only the owner of the restaurant can view its efficiency";
+
+    public static final String PLAZA_SERVICE_UNAVAILABLE_MESSAGE =
+            "Plaza service is unavailable, please try again later";
+
+    public static final String STATUS_PENDING = "PENDING";
+
+    public static final String STATUS_DELIVERED = "DELIVERED";
 }

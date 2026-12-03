@@ -1,7 +1,9 @@
 package com.pragma.powerup.infrastructure.configuration;
 
 import com.pragma.powerup.application.dto.response.TraceabilityResponseDto;
+import com.pragma.powerup.application.handler.ITraceabilityEfficiencyHandler;
 import com.pragma.powerup.application.handler.ITraceabilityHandler;
+import com.pragma.powerup.infrastructure.input.rest.TraceabilityEfficiencyRestController;
 import com.pragma.powerup.infrastructure.input.rest.TraceabilityRestController;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -26,12 +28,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = TraceabilityRestController.class, properties = "jwt.secret=" + SecurityConfigTest.SECRET)
+@WebMvcTest(controllers = {TraceabilityRestController.class, TraceabilityEfficiencyRestController.class}, properties = "jwt.secret=" + SecurityConfigTest.SECRET)
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
     static final String SECRET = "test-secret-key-with-at-least-32-bytes-length";
     private static final String URL = "/api/v1/traceability";
+    private static final String EFFICIENCY_URL = "/api/v1/traceability/restaurant/10/efficiency";
     private static final String BODY = """
             { "orderId": 100, "clientId": 7, "restaurantId": 10, "newStatus": "PENDING" }
             """;
@@ -41,6 +44,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private ITraceabilityHandler traceabilityHandler;
+
+    @MockitoBean
+    private ITraceabilityEfficiencyHandler traceabilityEfficiencyHandler;
 
     private String bearer(String role) {
         SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
@@ -106,5 +112,38 @@ class SecurityConfigTest {
         }
 
         verifyNoInteractions(traceabilityHandler);
+    }
+
+    @Test
+    void efficiencyShouldReturn401WithoutToken() throws Exception {
+        mockMvc.perform(get(EFFICIENCY_URL + "/orders"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(EFFICIENCY_URL + "/employees"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(traceabilityEfficiencyHandler);
+    }
+
+    @Test
+    void efficiencyShouldReturn200ForAnOwner() throws Exception {
+        mockMvc.perform(get(EFFICIENCY_URL + "/orders").header(HttpHeaders.AUTHORIZATION, bearer("OWNER")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(EFFICIENCY_URL + "/employees").header(HttpHeaders.AUTHORIZATION, bearer("OWNER")))
+                .andExpect(status().isOk());
+
+        verify(traceabilityEfficiencyHandler).getOrdersEfficiency(10L, 7L);
+        verify(traceabilityEfficiencyHandler).getEmployeeRanking(10L, 7L);
+    }
+
+    @Test
+    void efficiencyShouldReturn403ForNonOwnerRoles() throws Exception {
+        for (String role : List.of("CLIENT", "EMPLOYEE", "ADMIN")) {
+            mockMvc.perform(get(EFFICIENCY_URL + "/orders").header(HttpHeaders.AUTHORIZATION, bearer(role)))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(EFFICIENCY_URL + "/employees").header(HttpHeaders.AUTHORIZATION, bearer(role)))
+                    .andExpect(status().isForbidden());
+        }
+
+        verifyNoInteractions(traceabilityEfficiencyHandler);
     }
 }

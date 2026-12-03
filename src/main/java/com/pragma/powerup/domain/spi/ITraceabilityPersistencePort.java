@@ -8,4 +8,6 @@ public interface ITraceabilityPersistencePort {
     void saveTraceability(TraceabilityModel traceabilityModel);
 
     List<TraceabilityModel> findByOrderId(Long orderId);
+
+    List<TraceabilityModel> findByRestaurantId(Long restaurantId);
 }

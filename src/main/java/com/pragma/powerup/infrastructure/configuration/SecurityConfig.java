@@ -30,6 +30,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/traceability").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/traceability/*").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/traceability/restaurant/*/efficiency/**").hasRole("OWNER")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))

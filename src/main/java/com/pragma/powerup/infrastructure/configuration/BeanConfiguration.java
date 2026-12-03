@@ -7,6 +7,11 @@ import com.pragma.powerup.domain.validation.TraceabilityValidator;
 import com.pragma.powerup.infrastructure.out.dynamodb.adapter.TraceabilityDynamoDbAdapter;
 import com.pragma.powerup.infrastructure.out.dynamodb.entity.TraceabilityEntity;
 import com.pragma.powerup.infrastructure.out.dynamodb.mapper.ITraceabilityEntityMapper;
+import com.pragma.powerup.domain.api.ITraceabilityEfficiencyServicePort;
+import com.pragma.powerup.domain.spi.IRestaurantClientPort;
+import com.pragma.powerup.domain.usecase.TraceabilityEfficiencyUseCase;
+import com.pragma.powerup.infrastructure.out.feign.IPlazaFeignClient;
+import com.pragma.powerup.infrastructure.out.feign.adapter.PlazaFeignAdapter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +30,7 @@ import java.time.Clock;
 public class BeanConfiguration {
 
     private final ITraceabilityEntityMapper traceabilityEntityMapper;
+    private final IPlazaFeignClient plazaFeignClient;
 
     @Bean
     public DynamoDbClient
@@ -71,5 +77,17 @@ public class BeanConfiguration {
     @Bean
     public Clock clock(){
         return Clock.systemDefaultZone();
+    }
+
+    @Bean
+    public IRestaurantClientPort restaurantClientPort() {
+        return new PlazaFeignAdapter(plazaFeignClient);
+    }
+
+    @Bean
+    public ITraceabilityEfficiencyServicePort traceabilityEfficiencyServicePort(
+            ITraceabilityPersistencePort traceabilityPersistencePort,
+            IRestaurantClientPort restaurantClientPort) {
+        return new TraceabilityEfficiencyUseCase(traceabilityPersistencePort, restaurantClientPort);
     }
 }
